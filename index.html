@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Live TV Bangladesh & Global</title>
+    <!-- HLS.js for Live Streaming (M3U8) -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        :root {
+            --bg-dark: #0b0f19;
+            --card-bg: #151c2e;
+            --accent: #ff0055;
+            --text: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* Top Player Section */
+        .player-container {
+            width: 100%;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 15px;
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 Aspect Ratio */
+            height: 0;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.7);
+        }
+
+        .video-wrapper video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .now-playing {
+            margin-top: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Filter Controls */
+        .controls {
+            max-width: 1100px;
+            margin: 10px auto;
+            padding: 0 15px;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+        }
+
+        .filter-btn {
+            background: var(--card-bg);
+            border: 1px solid #2a3652;
+            color: var(--text);
+            padding: 8px 18px;
+            border-radius: 20px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: 0.3s;
+        }
+
+        .filter-btn.active, .filter-btn:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        /* Channel Grid */
+        .channel-grid {
+            max-width: 1100px;
+            margin: 20px auto;
+            padding: 0 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 15px;
+            width: 100%;
+        }
+
+        .channel-card {
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            border: 1px solid #2a3652;
+            transition: all 0.2s ease;
+        }
+
+        .channel-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--accent);
+        }
+
+        .channel-card img {
+            width: 100%;
+            height: 70px;
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+
+        .channel-card span {
+            display: block;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Player -->
+    <div class="player-container">
+        <div class="video-wrapper">
+            <video id="videoPlayer" controls autoplay></video>
+        </div>
+        <div class="now-playing">
+            🔴 প্লে হচ্ছে: <span id="currentChannel">Somoy News</span>
+        </div>
+    </div>
+
+    <!-- Category Filter -->
+    <div class="controls">
+        <button class="filter-btn active" onclick="filterCategory('all')">সব চ্যানেল</button>
+        <button class="filter-btn" onclick="filterCategory('bd-news')">বাংলাদেশ নিউজ</button>
+        <button class="filter-btn" onclick="filterCategory('serial')">ভারতীয় / সিরিয়াল</button>
+        <button class="filter-btn" onclick="filterCategory('sports')">খেলাধুলা</button>
+    </div>
+
+    <!-- Channel Cards Grid -->
+    <div class="channel-grid" id="channelGrid"></div>
+
+    <script>
+        // চ্যানেল ডাটাবেজ (লোগো, স্ট্রিম লিংক ও ক্যাটাগরি)
+        const channels = [
+            {
+                name: "Somoy News",
+                category: "bd-news",
+                logo: "https://upload.wikimedia.org/wikipedia/commons/2/23/Somoy_TV_Logo.png",
+                stream: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" // টেস্ট লাইভ স্ট্রিম
+            },
+            {
+                name: "Jamuna TV",
+                category: "bd-news",
+                logo: "https://upload.wikimedia.org/wikipedia/en/2/2e/Jamuna_TV_logo.png",
+                stream: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+            },
+            {
+                name: "Star Jalsha",
+                category: "serial",
+                logo: "https://upload.wikimedia.org/wikipedia/en/thumb/8/87/Star_Jalsha_logo.svg/1200px-Star_Jalsha_logo.svg.png",
+                stream: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+            },
+            {
+                name: "Zee Bangla",
+                category: "serial",
+                logo: "https://upload.wikimedia.org/wikipedia/en/thumb/3/3b/Zee_Bangla_2017.svg/1200px-Zee_Bangla_2017.svg.png",
+                stream: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+            },
+            {
+                name: "T Sports",
+                category: "sports",
+                logo: "https://upload.wikimedia.org/wikipedia/commons/8/88/T_Sports_logo.png",
+                stream: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
+            }
+        ];
+
+        const video = document.getElementById('videoPlayer');
+        let hls = new Hls();
+
+        // লাইভ প্লেয়ার চ্যাঞ্জ করার ফাংশন
+        function playChannel(url, name) {
+            document.getElementById('currentChannel').innerText = name;
+            
+            if (Hls.isSupported()) {
+                hls.destroy();
+                hls = new Hls();
+                hls.loadSource(url);
+                hls.attachMedia(video);
+                hls.on(Hls.Events.MANIFEST_PARSED, function () {
+                    video.play();
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = url;
+                video.play();
+            }
+        }
+
+        // চ্যানেল গ্রিড লোড করার ফাংশন
+        function renderChannels(items) {
+            const grid = document.getElementById('channelGrid');
+            grid.innerHTML = '';
+            
+            items.forEach(ch => {
+                grid.innerHTML += `
+                    <div class="channel-card" onclick="playChannel('${ch.stream}', '${ch.name}')">
+                        <img src="${ch.logo}" alt="${ch.name}" onerror="this.src='https://via.placeholder.com/100?text=TV'">
+                        <span>${ch.name}</span>
+                    </div>
+                `;
+            });
+        }
+
+        // ফিল্টারিং
+        function filterCategory(cat) {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+
+            if (cat === 'all') {
+                renderChannels(channels);
+            } else {
+                const filtered = channels.filter(c => c.category === cat);
+                renderChannels(filtered);
+            }
+        }
+
+        // ইনিশিয়াল লোড
+        renderChannels(channels);
+        playChannel(channels[0].stream, channels[0].name);
+    </script>
+</body>
+</html>
